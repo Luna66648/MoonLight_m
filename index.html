@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a18">
+<title>MoonLight — мессенджер</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='18' fill='%23ffe9ae'/%3E%3Cellipse cx='32' cy='32' rx='30' ry='11' fill='none' stroke='%237b6cff' stroke-width='3' transform='rotate(-20 32 32)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"><div class="stars a"></div><div class="stars b"></div><div class="nebula"></div></div>
+
+<section class="auth" id="authScreen">
+  <div class="auth-card">
+    <div class="logo">
+      <svg viewBox="0 0 64 64" width="62" height="62" aria-hidden="true">
+        <defs>
+          <radialGradient id="moonGrad" cx="35%" cy="30%">
+            <stop offset="0" stop-color="#fff8de"/>
+            <stop offset="1" stop-color="#e6c273"/>
+          </radialGradient>
+          <linearGradient id="orbitGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#8f7bff"/>
+            <stop offset="1" stop-color="#37c8ff"/>
+          </linearGradient>
+        </defs>
+        <circle cx="32" cy="32" r="13" fill="url(#moonGrad)"/>
+        <ellipse cx="32" cy="32" rx="28" ry="10.5" fill="none" stroke="url(#orbitGrad)" stroke-width="2" transform="rotate(-18 32 32)"/>
+        <circle cx="53" cy="17" r="2.4" fill="#9fe8ff"/>
+      </svg>
+    </div>
+    <h1>MoonLight</h1>
+    <p class="tagline">связь на орбите</p>
+
+    <form id="authForm" novalidate>
+      <div id="authFields">
+        <label>
+          <span id="authNameLabel">Позывной</span>
+          <input id="authName" name="username" maxlength="24" autocomplete="username" placeholder="например, Звездочёт" required>
+        </label>
+        <label id="phoneField" hidden>
+          <span>Телефон</span>
+          <input id="authPhone" name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 900 000-00-00">
+        </label>
+        <label>
+          <span>Код доступа</span>
+          <input id="authPass" name="password" type="password" minlength="6" autocomplete="current-password" placeholder="минимум 6 символов" required>
+        </label>
+        <p class="auth-hint" id="authHint">Вход по номеру телефона или позывному.</p>
+        <button id="authSubmit" class="primary" type="submit">Войти</button>
+      </div>
+
+      <div id="codeStep" hidden>
+        <label>
+          <span>Код из SMS</span>
+          <input id="authCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+        </label>
+        <p class="auth-hint" id="codeHint"></p>
+        <p class="demo-code" id="demoCode" hidden></p>
+        <a class="tg-link" id="tgLink" hidden target="_blank" rel="noopener">Получить код в Telegram</a>
+        <button id="verifyBtn" class="primary" type="button">Подтвердить номер</button>
+        <button id="resendBtn" class="link" type="button">Отправить код ещё раз</button>
+        <button id="backToForm" class="link" type="button">Изменить данные</button>
+      </div>
+    </form>
+
+    <button id="authToggle" class="link" type="button">Нет аккаунта? Создать</button>
+    <p id="authError" class="error" role="alert"></p>
+  </div>
+</section>
+
+<section class="app" id="appScreen" hidden>
+  <aside class="sidebar">
+    <div class="me" id="me" role="button" tabindex="0" title="Мой профиль">
+      <div class="avatar" id="meAvatar">?</div>
+      <div class="me-info">
+        <div class="me-name" id="meName"></div>
+        <div class="me-state"><span id="meMoon"></span> в сети</div>
+      </div>
+      <button id="settingsBtn" class="icon-btn" type="button" title="Настройки" aria-label="Настройки">⚙</button>
+      <button id="logoutBtn" class="icon-btn" type="button" title="Выйти" aria-label="Выйти">⏻</button>
+    </div>
+
+    <div class="side-actions">
+      <input id="search" class="search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам">
+      <button id="newChatBtn" class="icon-btn add" type="button" title="Новый чат" aria-label="Новый чат">＋</button>
+      <button id="groupBtn" class="icon-btn add" type="button" title="Новая группа" aria-label="Новая группа">👥</button>
+      <button id="savedBtn" class="icon-btn add" type="button" title="Закладки" aria-label="Закладки">🔖</button>
+    </div>
+
+    <div class="chat-list" id="chatList" role="list"></div>
+  </aside>
+
+  <main class="chat" id="chatPane">
+    <div class="empty-chat" id="emptyChat">
+      <svg viewBox="0 0 64 64" width="78" height="78" aria-hidden="true">
+        <defs>
+          <linearGradient id="emptyMoon" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fff6da"/>
+            <stop offset="1" stop-color="#d9b46a"/>
+          </linearGradient>
+        </defs>
+        <circle cx="32" cy="32" r="24" fill="none" stroke="rgba(140,160,255,.2)" stroke-dasharray="3 6"/>
+        <path d="M38 10a20 20 0 1 0 14 34A21 21 0 0 1 38 10Z" fill="url(#emptyMoon)" opacity=".92"/>
+        <circle cx="52" cy="16" r="2.2" fill="#9fe8ff"/>
+      </svg>
+      <p>Выберите чат, чтобы начать общение</p>
+    </div>
+
+    <header class="chat-head" id="chatHead" hidden>
+      <button class="icon-btn back" id="backBtn" type="button" title="К списку чатов" aria-label="Назад">‹</button>
+      <div class="avatar" id="chatAvatar">?</div>
+      <div class="chat-title">
+        <div class="chat-name" id="chatTitle"></div>
+        <div class="chat-state" id="chatState"></div>
+      </div>
+      <button class="icon-btn" id="callBtn" type="button" title="Позвонить" aria-label="Позвонить" hidden>📞</button>
+      <button class="icon-btn" id="chatMenuBtn" type="button" title="Настройки чата" aria-label="Настройки чата">⋯</button>
+    </header>
+
+    <div class="pinned-bar" id="pinnedBar" hidden>
+      <span class="pinned-text" id="pinnedText"></span>
+      <button class="icon-btn" id="unpinBtn" type="button" title="Открепить" aria-label="Открепить">✕</button>
+    </div>
+
+    <div class="messages" id="messages"></div>
+    <button class="scroll-down" id="scrollDown" type="button" hidden title="Вниз">↓<span id="scrollCount"></span></button>
+
+    <div class="pending" id="pending" hidden>
+      <span class="pending-icon" id="pendingIcon">📄</span>
+      <span class="pending-name" id="pendingName"></span>
+      <button class="icon-btn" id="pendingClear" type="button" title="Убрать файл" aria-label="Убрать файл">×</button>
+    </div>
+
+    <div class="stickers" id="stickerPanel" hidden>
+      <div class="pack-tabs" id="packTabs"></div>
+      <div class="sticker-grid" id="stickerGrid"></div>
+      <div class="pack-bar">
+        <button class="secondary small" id="newPackBtn" type="button">＋ Новый пак</button>
+        <button class="secondary small" id="addStickerBtn" type="button" hidden>＋ Добавить стикер</button>
+        <input type="file" id="stickerInput" accept="image/png,image/webp,image/jpeg,image/gif" hidden>
+      </div>
+    </div>
+
+    <div class="compose-bar" id="replyBar" hidden>
+      <div class="compose-bar-text">
+        <span class="compose-bar-label" id="replyLabel">Ответ</span>
+        <span class="compose-bar-body" id="replyText"></span>
+      </div>
+      <button class="icon-btn" id="replyCancel" type="button" aria-label="Отменить ответ">×</button>
+    </div>
+
+    <div class="compose-bar" id="editBar" hidden>
+      <div class="compose-bar-text">
+        <span class="compose-bar-label">Редактирование</span>
+        <span class="compose-bar-body" id="editPreview"></span>
+      </div>
+      <button class="icon-btn" id="editCancel" type="button" aria-label="Отменить редактирование">×</button>
+    </div>
+
+    <form class="composer" id="composer" hidden>
+      <button type="button" class="icon-btn" id="attachBtn" title="Прикрепить файл" aria-label="Прикрепить файл">📎</button>
+      <button type="button" class="icon-btn" id="stickerBtn" title="Стикеры" aria-label="Стикеры">🌙</button>
+      <button type="button" class="icon-btn" id="voiceBtn" title="Голосовое" aria-label="Голосовое">🎤</button>
+      <textarea id="text" rows="1" maxlength="4000" placeholder="Сообщение…" aria-label="Сообщение"></textarea>
+      <button type="submit" class="send" id="sendBtn" title="Отправить" aria-label="Отправить">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.1 6.6L15 12 3.3 13.8Z" fill="currentColor"/></svg>
+      </button>
+      <input type="file" id="fileInput" hidden>
+    </form>
+  </main>
+</section>
+
+<div class="modal" id="userModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="Новый чат">
+    <h2>Новый чат</h2>
+    <p class="modal-hint">Выберите, с кем связаться</p>
+    <input id="userSearch" class="search" type="search" placeholder="Найти по позывному" aria-label="Найти по позывному">
+    <div class="user-list" id="userList"></div>
+    <button id="closeModal" class="link" type="button">Отмена</button>
+  </div>
+</div>
+
+<div class="modal" id="profileModal" hidden>
+  <div class="modal-card profile-card" role="dialog" aria-modal="true" aria-label="Профиль">
+    <button class="profile-avatar-btn" id="avatarBtn" type="button" title="Сменить аватар" aria-label="Сменить аватар">
+      <span class="avatar avatar-xl" id="profileAvatar">?</span>
+      <span class="avatar-badge" id="avatarBadge" hidden>✎</span>
+    </button>
+    <div class="profile-name" id="profileName"></div>
+    <div class="profile-phone" id="profilePhone"></div>
+    <div class="profile-state" id="profileState"></div>
+    <p class="profile-bio" id="profileBioText"></p>
+
+    <div class="profile-edit" id="profileEdit" hidden>
+      <label>
+        <span>Позывной</span>
+        <input id="editName" maxlength="24" autocomplete="nickname">
+      </label>
+      <label>
+        <span>О себе</span>
+        <textarea id="editBio" rows="3" maxlength="140" placeholder="Пара слов о себе"></textarea>
+      </label>
+      <p class="profile-hint">Аватар — до 2 МБ: нажмите на круг выше.</p>
+      <div class="profile-actions">
+        <button id="profileSave" class="primary" type="button">Сохранить</button>
+      </div>
+      <p id="profileError" class="error"></p>
+    </div>
+
+    <button id="profileClose" class="link" type="button">Закрыть</button>
+    <input type="file" id="avatarInput" accept="image/png,image/webp,image/jpeg,image/gif" hidden>
+  </div>
+</div>
+
+<div class="modal" id="packModal" hidden>
+  <div class="modal-card pack-card" role="dialog" aria-modal="true" aria-label="Новый стикерпак">
+    <h2>Новый стикерпак</h2>
+    <p class="modal-hint">Название увидят все друзья.</p>
+    <label>
+      <span>Название</span>
+      <input id="packName" maxlength="32" placeholder="Лунные коты">
+    </label>
+    <div class="profile-actions">
+      <button class="primary" id="packCreate" type="button">Создать</button>
+    </div>
+    <button class="link" id="packCancel" type="button">Отмена</button>
+    <p class="error" id="packError"></p>
+  </div>
+</div>
+
+<div class="modal" id="chatModal" hidden>
+  <div class="modal-card chat-settings" role="dialog" aria-modal="true" aria-label="Настройки чата">
+    <h2 id="chatModalTitle">Чат</h2>
+    <div class="settings-list">
+      <button class="settings-row" id="pinChatBtn" type="button">
+        <span>Закрепить чат</span><span class="settings-value" id="pinChatState"></span>
+      </button>
+      <button class="settings-row" id="muteChatBtn" type="button">
+        <span>Заглушить</span><span class="settings-value" id="muteChatState"></span>
+      </button>
+      <button class="settings-row" id="archiveChatBtn" type="button">
+        <span>В архив</span><span class="settings-value" id="archiveChatState"></span>
+      </button>
+      <button class="settings-row" id="chatAvatarBtn" type="button" hidden>
+        <span>Аватар группы</span><span class="settings-value">сменить</span>
+      </button>
+      <div class="settings-row static">
+        <span>Обои</span><div class="wall-picker" id="wallPicker"></div>
+      </div>
+      <button class="settings-row danger" id="clearChatBtn" type="button">Очистить историю</button>
+      <button class="settings-row danger" id="deleteChatBtn" type="button">Удалить чат</button>
+    </div>
+    <h3>Участники</h3>
+    <div class="chat-members" id="chatMembers"></div>
+    <button class="link" id="chatModalClose" type="button">Закрыть</button>
+    <input type="file" id="chatAvatarInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+  </div>
+</div>
+
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="Настройки">
+    <h2>Настройки</h2>
+    <div class="settings-row static">
+      <span>Размер шрифта</span>
+      <div class="seg" id="fontSizes">
+        <button data-size="small" type="button">Мелкий</button>
+        <button data-size="normal" type="button">Обычный</button>
+        <button data-size="large" type="button">Крупный</button>
+      </div>
+    </div>
+    <button class="settings-row" id="notifyBtn" type="button">
+      <span>Уведомления браузера</span><span class="settings-value" id="notifyState">выкл</span>
+    </button>
+    <button class="link" id="settingsClose" type="button">Закрыть</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
