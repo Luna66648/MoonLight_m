@@ -23,20 +23,38 @@ const SESSION_TTL = 30 * 24 * 3600 * 1000;
 
 fs.mkdirSync(UPLOADS, { recursive: true });
 let db = { users: [], chats: [], messages: [], files: {}, avatars: {}, sessions: {}, reads: {}, stickerPacks: [], prefs: {} };
-try {
-  db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
-} catch { /* первый запуск */ }
-db.avatars = db.avatars || {};
-db.stickerPacks = db.stickerPacks || [];
-db.prefs = db.prefs || {};
-db.tg = db.tg || {};
-db.saved = db.saved || {};
 
-const save = () => fs.writeFileSync(DB_FILE, JSON.stringify(db));
+const storage = require('./storage');
+const save = () => {
+  if (storage.enabled()) return storage.save(db);
+  fs.writeFileSync(DB_FILE, JSON.stringify(db));
+};
 
-if (!db.chats.some(c => c.id === 'common')) {
-  db.chats.push({ id: 'common', type: 'group', title: 'Общий чат', members: null, createdAt: Date.now() });
-  save();
+async function initData() {
+  let loaded = null;
+  try {
+    loaded = await storage.load();
+  } catch (e) {
+    console.error('DB init failed: ' + e.message);
+  }
+  if (loaded) {
+    db = Object.assign(db, loaded);
+  } else {
+    try {
+      db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
+    } catch { /* первый запуск */ }
+    if (storage.enabled() && db.users.length) await storage.saveNow(db);
+  }
+  db.avatars = db.avatars || {};
+  db.stickerPacks = db.stickerPacks || [];
+  db.prefs = db.prefs || {};
+  db.tg = db.tg || {};
+  db.saved = db.saved || {};
+
+  if (!db.chats.some(c => c.id === 'common')) {
+    db.chats.push({ id: 'common', type: 'group', title: 'Общий чат', members: null, createdAt: Date.now() });
+    save();
+  }
 }
 for (const [token, session] of Object.entries(db.sessions)) {
   if (!session || session.exp < Date.now()) delete db.sessions[token];
@@ -1164,6 +1182,7 @@ setInterval(() => {
 
 initTelegram();
 
+initData().then(() => {
 server.listen(PORT, '0.0.0.0', () => {
   const url = `http://localhost:${PORT}`;
   console.log(`MoonLight started: ${url}`);
@@ -1182,4 +1201,8 @@ server.listen(PORT, '0.0.0.0', () => {
       if (net.family === 'IPv4' && !net.internal) console.log(`  в локальной сети: http://${net.address}:${PORT}`);
     }
   }
+});
+}).catch(e => {
+  console.error('Start failed: ' + e.message);
+  process.exit(1);
 });
