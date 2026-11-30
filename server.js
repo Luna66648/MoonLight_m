@@ -15,6 +15,7 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const MAX_BODY = 9 * 1024 * 1024;
 const MAX_FILE = 6 * 1024 * 1024;
+const MAX_UPLOAD = 100 * 1024 * 1024;
 const MAX_STICKER_SIZE = 512 * 1024;
 const MAX_PACKS_PER_USER = 10;
 const MAX_STICKERS_PER_PACK = 30;
@@ -924,6 +925,61 @@ async function handleApi(req, res, url) {
     return json(res, 200, { message: msg });
   }
 
+  if (p === '/api/upload' && method === 'POST') {
+    const chatId = url.searchParams.get('chatId') || '';
+    const chat = findChat(chatId);
+    if (!chat || !isMember(chat, user)) return bad(res, 403, 'Нет доступа');
+    let name = 'файл';
+    let text = '';
+    try { name = decodeURIComponent(String(req.headers['x-file-name'] || 'файл')); } catch {}
+    try { text = decodeURIComponent(String(req.headers['x-text'] || '')); } catch {}
+    name = name.slice(0, 120);
+    text = text.slice(0, 4000);
+    const type = String(req.headers['x-file-type'] || 'application/octet-stream').slice(0, 100);
+    const fid = newId();
+    const filePath = path.join(UPLOADS, fid);
+    let size = 0;
+    let tooBig = false;
+    try {
+      await new Promise((resolve, reject) => {
+        const out = fs.createWriteStream(filePath);
+        req.on('data', chunk => {
+          size += chunk.length;
+          if (size > MAX_UPLOAD && !tooBig) {
+            tooBig = true;
+            req.destroy();
+            reject(new Error('too big'));
+          }
+        });
+        req.on('error', reject);
+        out.on('error', reject);
+        out.on('finish', resolve);
+        req.pipe(out);
+      });
+    } catch {
+      try { fs.unlinkSync(filePath); } catch {}
+      return bad(res, 413, 'Файл больше 100 МБ');
+    }
+    if (!size) {
+      try { fs.unlinkSync(filePath); } catch {}
+      return bad(res, 400, 'Пустой файл');
+    }
+    db.files[fid] = { name, type, size, chatId };
+    let reply = null;
+    const replyTo = String(req.headers['x-reply-to'] || '');
+    if (replyTo) {
+      const source = db.messages.find(m => m.id === replyTo && m.chatId === chatId);
+      if (source) {
+        const snippet = source.text || (source.file ? 'Файл' : source.sticker ? 'Стикер' : '');
+        reply = { id: source.id, userId: source.userId, name: source.name, text: snippet.slice(0, 120) };
+      }
+    }
+    const msg = { id: newId(), chatId, userId: user.id, name: user.name, text, sticker: null, file: { id: fid, name, type, size }, reply, ts: Date.now() };
+    db.messages.push(msg);
+    save();
+    emit('message', msg, c => chatMembers(chat).includes(c.uid));
+    return json(res, 200, { message: msg });
+  }
   const forwardMatch = p.match(/^\/api\/messages\/([a-f0-9]{32})\/forward$/);
   if (forwardMatch && method === 'POST') {
     const source = db.messages.find(m => m.id === forwardMatch[1]);

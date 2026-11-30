@@ -836,21 +836,14 @@ function closePendingFile() {
 
 function pickFile(file) {
   if (!file) return;
-  if (file.size > 6 * 1024 * 1024) { toast('Файл больше 6 МБ — прикрепите что-нибудь полегче'); return; }
-  const reader = new FileReader();
-  reader.onload = () => {
-    const data = String(reader.result).split(',')[1] || '';
-    if (!data) { toast('Не удалось прочитать файл'); return; }
-    state.pendingFile = {
-      name: file.name || 'файл',
-      type: file.type || 'application/octet-stream',
-      size: file.size,
-      data,
-    };
-    showPending();
+  if (file.size > 100 * 1024 * 1024) { toast('Файл больше 100 МБ — прикрепите файл поменьше'); return; }
+  state.pendingFile = {
+    name: file.name || 'файл',
+    type: file.type || 'application/octet-stream',
+    size: file.size,
+    blob: file,
   };
-  reader.onerror = () => toast('Не удалось прочитать файл');
-  reader.readAsDataURL(file);
+  showPending();
 }
 
 async function sendMessage() {
@@ -1921,6 +1914,22 @@ receive = function (message) {
   notifyAbout(message);
 };
 
+async function uploadFile(blob, text, chatId, replyTo) {
+  const res = await fetch('/api/upload?chatId=' + encodeURIComponent(chatId), {
+    method: 'POST',
+    headers: {
+      'x-file-name': encodeURIComponent(blob.name || 'файл'),
+      'x-file-type': blob.type || 'application/octet-stream',
+      'x-text': encodeURIComponent(text || ''),
+      'x-reply-to': replyTo || '',
+    },
+    body: blob,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Не удалось загрузить файл');
+  return data.message;
+}
+
 sendMessage = async function () {
   if (!state.activeId) return;
   if (state.editing) return submitEdit();
@@ -1932,13 +1941,14 @@ sendMessage = async function () {
   const button = $('sendBtn');
   button.disabled = true;
   try {
-    const payload = {
-      chatId: state.activeId,
-      text,
-      file: file ? { name: file.name, type: file.type, data: file.data } : null,
-    };
-    if (state.replyTo) payload.replyTo = state.replyTo.id;
-    const { message } = await api('/api/messages', payload);
+    let message;
+    if (file && file.blob) {
+      message = await uploadFile(file.blob, text, state.activeId, state.replyTo ? state.replyTo.id : '');
+    } else {
+      const payload = { chatId: state.activeId, text };
+      if (state.replyTo) payload.replyTo = state.replyTo.id;
+      message = (await api('/api/messages', payload)).message;
+    }
     setDraft(state.activeId, '');
     receive(message);
     $('text').value = '';
